@@ -1,0 +1,62 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#102d26"><title>TableRead · Blackjack coach</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eeeae1;color:#182d26;font:16px/1.5 system-ui,sans-serif}main{width:min(760px,100%);margin:auto;padding:24px 16px 48px}header{display:flex;align-items:center;gap:12px;margin:8px 0 24px}header b{font: bold 30px Georgia}header span{font-size:14px;color:#51675b}.logo{background:#103e32;color:#f6d59c;border-radius:12px;padding:3px 12px;font-size:29px}.panel,details{border-radius:16px;padding:20px;background:#fffdf7;margin:14px 0;border:1px solid #d3d7c9}.hero{background:radial-gradient(at top right,#285d48,#102d26 76%);color:#fff7e5;padding:24px;border-radius:20px}.eyebrow{font-weight:700;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#cce3c7}h1{font:normal clamp(34px,7vw,50px)/1.15 Georgia;margin:12px 0}p{margin:8px 0}.hero p{color:#d8e2d6}button,select{font:inherit;border:1px solid #b9c5b8;background:#f7f7ed;color:#17372c;border-radius:9px;padding:9px 13px;cursor:pointer}button:disabled{opacity:.5;cursor:default}button:focus-visible,summary:focus-visible{outline:3px solid #bb731b}.selected,.primary{background:#1e493b;color:white}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.slots{display:grid;grid-template-columns:1fr 2fr;gap:8px}.slots button{text-align:left}.slots small{display:block;font-size:12px}.slots strong{font:24px Georgia;overflow-wrap:anywhere}.keys{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin:16px 0}.keys button{font:23px Georgia;min-height:44px}.keys button:last-child{font-size:17px}small,.note{font-size:14px}.note{color:#526356}summary{font-weight:700;cursor:pointer}#screen{width:100%;touch-action:manipulation;cursor:crosshair;display:block;margin:10px 0;border-radius:6px}#screen[hidden]{display:none}label{display:block;margin:10px 0}input{accent-color:#18523c}footer{font-size:13px;color:#516255}
+</style><main><header><div class="logo" aria-hidden="true">♠</div><b>TableRead</b><span>Blackjack coach</span></header>
+<section class="hero" aria-live="polite"><div class="eyebrow">Basic strategy</div><h1 id="move">Enter the cards</h1><p id="explain">Start with the dealer’s upcard, then add your hand.</p></section>
+<section class="panel"><div class="slots"><button id="dealer"><small>Dealer upcard</small><strong></strong></button><button id="player"><small>Your hand</small><strong></strong></button></div><div class="keys" id="keys"></div><div class="row"><button id="undo">Undo card</button><button id="reset">New hand</button></div></section>
+<details id="watch"><summary>Watch a table</summary><p class="note">Share a desktop tab with printed card ranks. Keep the table visible beside the coach. Select two regions containing only rank text, one for the dealer and one for your active hand. This reader works best with upright ranks in a single horizontal row.</p><div class="row"><button class="primary" id="share">Share table</button><button id="stop" disabled>Stop</button></div><video id="video" muted playsinline hidden></video><canvas id="screen" hidden></canvas><div class="row"><button id="zoneD" disabled>Set dealer region</button><button id="zoneP" disabled>Set hand region</button></div><p id="status" role="status" class="note">Card recognition downloads its reader on first use and processes frames on this device. Check the detected ranks before acting.</p></details>
+<details><summary>Table rules and available moves</summary><p class="note">Six decks, American hole card with dealer peek, dealer stands on soft 17, double on any first two cards, double after split, no surrender. Use one active hand at a time.</p><label><input id="double" type="checkbox" checked> Double available</label><label><input id="split" type="checkbox" checked> Split available</label></details>
+<footer>Basic strategy gives a long-run recommendation for these rules. Individual hands can lose.</footer></main>
+<script>
+const $=id=>document.getElementById(id);
+const ranks=['A','2','3','4','5','6','7','8','9','10'];
+let up=null, hand=[],target='dealer',history=[];
+function strategy(cards,dealer,canDouble,canSplit){
+ const d=dealer==='A'?11:Number(dealer),aces=cards.filter(x=>x==='A').length;
+ const low=cards.reduce((s,x)=>s+(x==='A'?1:Number(x)),0),soft=aces>0&&low+10<=21,t=low+(soft?10:0);
+ const desc=(soft?'Soft ':'Hard ')+t+' against '+dealer+'.';
+ if(t>21)return ['Bust','Hand total '+t+'.'];
+ if(t===21)return ['Stand','Your hand totals 21.'];
+ if(canSplit&&cards.length===2&&cards[0]===cards[1]){
+ const p=cards[0];
+ if(['A','8'].includes(p)||(p==='9'&&d!==7&&d<10)||(['2','3','7'].includes(p)&&d<=7)||(p==='6'&&d<=6)||(p==='4'&&[5,6].includes(d)))return ['Split','Pair of '+p+'s against '+dealer+'.'];
+ }
+ let action='Hit';
+ if(soft){
+ if(t>=19||(t===18&&d<=8))action='Stand';
+ if(canDouble&&cards.length===2&&((t>=13&&t<=14&&d>=5&&d<=6)||(t>=15&&t<=16&&d>=4&&d<=6)||(t>=17&&t<=18&&d>=3&&d<=6)))action='Double';
+ }else{
+ if(t>=17||(t>=13&&d<=6)||(t===12&&d>=4&&d<=6))action='Stand';
+ if(canDouble&&cards.length===2&&((t===9&&d>=3&&d<=6)||(t===10&&d<=9)||(t===11&&d<=10)))action='Double';
+ }return [action,desc];
+}
+function show(title,body){$('move').textContent=title;$('explain').textContent=body}
+function render(){
+ for(const id of ['dealer','player'])$(id).classList.toggle('selected',target===id);
+ $('dealer').lastElementChild.textContent=up||'—';$('player').lastElementChild.textContent=hand.join(' · ')||'—';
+ $('undo').disabled=!history.length;
+ if(!up||hand.length<2)show('Enter the cards',!up?'Select the dealer’s upcard.':'Add '+(2-hand.length)+' more player card'+(hand.length?'':'s')+'.');
+ else show(...strategy(hand,up,$('double').checked,$('split').checked));
+}
+function remember(){history.push([up,[...hand],target])}
+for(const r of ranks){let b=document.createElement('button');b.textContent=r==='10'?'10 / J / Q / K':r;b.onclick=()=>{if(stream)end();remember();if(target==='dealer'){up=r;target='player'}else hand.push(r);render()};$('keys').append(b)}
+for(const id of ['dealer','player'])$(id).onclick=()=>{if(stream)end();target=id;render()};
+$('undo').onclick=()=>{if(history.length)[up,hand,target]=history.pop();render()};
+$('reset').onclick=()=>{if(stream)end();up=null;hand=[];target='dealer';history=[];render()};
+for(const id of ['double','split'])$(id).onchange=()=>{if(!stream||hand.length)render()};
+let stream=null,epoch=0,workerPromise=null,raf=0,zones={},role='d',first=null,prev='';
+const c=$('screen'),ctx=c.getContext('2d'),v=$('video');
+function clearRead(msg){up=null;hand=[];render();show('Reading table',msg)}
+function end(){epoch++;cancelAnimationFrame(raf);if(stream)for(const t of stream.getTracks())t.stop();stream=null;v.srcObject=null;c.hidden=true;for(const id of ['stop','zoneD','zoneP'])$(id).disabled=true;$('share').disabled=false;zones={};prev='';first=null;up=null;hand=[];history=[];target='dealer';render();$('status').textContent='Sharing stopped.'}
+$('stop').onclick=end;
+function draw(){if(!stream)return;if(v.videoWidth){c.width=v.videoWidth;c.height=v.videoHeight;ctx.drawImage(v,0,0);ctx.lineWidth=Math.max(2,c.width/500);for(const [k,z] of Object.entries(zones)){ctx.strokeStyle=k==='d'?'#fcab40':'#57f7b9';ctx.strokeRect(...z)}if(first){ctx.fillStyle='#ffdc48';ctx.fillRect(first[0]-4,first[1]-4,8,8)}}raf=requestAnimationFrame(draw)}
+function select(k){role=k;first=null;delete zones[k];prev='';clearRead('Select the two corners of the rank region.');$('status').textContent='Tap the top-left and bottom-right corners of the '+(k==='d'?'dealer':'player')+' ranks.'}
+$('zoneD').onclick=()=>select('d');$('zoneP').onclick=()=>select('p');
+c.onclick=e=>{if(!role)return;let b=c.getBoundingClientRect(),x=(e.clientX-b.left)*c.width/b.width,y=(e.clientY-b.top)*c.height/b.height;if(!first){first=[x,y];return}let [a,h]=first;first=null;if(Math.abs(x-a)<5||Math.abs(y-h)<5)return;zones[role]=[Math.min(x,a),Math.min(y,h),Math.abs(x-a),Math.abs(y-h)];if(!zones.p)select('p');else if(!zones.d)select('d');else{role=null;$('status').textContent='Scanning both regions. Verify all detected cards.'}};
+async function reader(){if(!workerPromise)workerPromise=(async()=>{if(!window.Tesseract)await new Promise((ok,bad)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=ok;s.onerror=bad;document.head.append(s)});let w=await Tesseract.createWorker('eng');await w.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:'A2345678910JQK'});return w})().catch(e=>{workerPromise=null;throw e});return workerPromise}
+function parse(s){let t=s.toUpperCase().replace(/\s/g,'');if(!/^(10|[A2-9JQK])+$/.test(t))return null;return t.match(/10|[A2-9JQK]/g).map(r=>/[JQK]/.test(r)?'10':r)}
+function crop(frame,z){let m=document.createElement('canvas'),scale=Math.min(4,96/z[3]);m.width=Math.max(1,z[2]*scale);m.height=Math.max(1,z[3]*scale);m.getContext('2d').drawImage(frame,...z,0,0,m.width,m.height);return m}
+async function scan(n){if(n!==epoch)return;try{if(zones.d&&zones.p&&v.videoWidth){const dz=zones.d,pz=zones.p,f=document.createElement('canvas');f.width=v.videoWidth;f.height=v.videoHeight;f.getContext('2d').drawImage(v,0,0);const w=await reader();if(n!==epoch)return;let a=(await w.recognize(crop(f,dz))).data,b=(await w.recognize(crop(f,pz))).data;if(n!==epoch)return;if(zones.d===dz&&zones.p===pz){let ds=parse(a.text),ps=parse(b.text);let key=ds?.length===1&&ps?.length>=2&&Math.min(a.confidence,b.confidence)>=80?ds+'/'+ps:'';if(key&&key===prev){up=ds[0];hand=ps;render()}else clearRead(key?'Confirming detected cards…':'Waiting for clear ranks in both regions.');prev=key}}}catch(e){if(n===epoch){end();$('status').textContent='Reader failed to load or scan. Check your connection and share again, or tap the cards.'}return}if(n===epoch)setTimeout(()=>scan(n),400)}
+$('share').onclick=async()=>{if(!navigator.mediaDevices?.getDisplayMedia){$('status').textContent='This browser does not offer tab capture. Tap in cards or use desktop Chrome or Edge.';return}$('share').disabled=true;try{stream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});stream.getVideoTracks()[0].onended=end;v.srcObject=stream;await v.play();history=[];c.hidden=false;for(const id of ['stop','zoneD','zoneP'])$(id).disabled=false;select('d');draw();scan(++epoch)}catch(e){end();$('status').textContent='Table sharing did not start. Open the file in a desktop browser and select a table tab.'}};
+render();
+</script></html>
