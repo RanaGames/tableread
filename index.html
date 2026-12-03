@@ -1,15 +1,17 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#102d26"><title>TableRead · Blackjack coach</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#eeeae1;color:#182d26;font:16px/1.5 system-ui,sans-serif}main{width:min(760px,100%);margin:auto;padding:24px 16px 48px}header{display:flex;align-items:center;gap:12px;margin:8px 0 24px}header b{font: bold 30px Georgia}header span{font-size:14px;color:#51675b}.logo{background:#103e32;color:#f6d59c;border-radius:12px;padding:3px 12px;font-size:29px}.panel,details{border-radius:16px;padding:20px;background:#fffdf7;margin:14px 0;border:1px solid #d3d7c9}.hero{background:radial-gradient(at top right,#285d48,#102d26 76%);color:#fff7e5;padding:24px;border-radius:20px}.eyebrow{font-weight:700;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#cce3c7}h1{font:normal clamp(34px,7vw,50px)/1.15 Georgia;margin:12px 0}p{margin:8px 0}.hero p{color:#d8e2d6}button,select{font:inherit;border:1px solid #b9c5b8;background:#f7f7ed;color:#17372c;border-radius:9px;padding:9px 13px;cursor:pointer}button:disabled{opacity:.5;cursor:default}button:focus-visible,summary:focus-visible{outline:3px solid #bb731b}.selected,.primary{background:#1e493b;color:white}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.slots{display:grid;grid-template-columns:1fr 2fr;gap:8px}.slots button{text-align:left}.slots small{display:block;font-size:12px}.slots strong{font:24px Georgia;overflow-wrap:anywhere}.keys{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin:16px 0}.keys button{font:23px Georgia;min-height:44px}.keys button:last-child{font-size:17px}small,.note{font-size:14px}.note{color:#526356}summary{font-weight:700;cursor:pointer}#screen{width:100%;touch-action:manipulation;cursor:crosshair;display:block;margin:10px 0;border-radius:6px}#screen[hidden]{display:none}label{display:block;margin:10px 0}input{accent-color:#18523c}footer{font-size:13px;color:#516255}
+.quick{margin:16px 0}.quick button{flex:1}#editCards{margin-top:10px}#editCards:empty{display:none}#editCards button{padding:6px 10px;font-size:14px}.keys button{padding:8px 3px}.slots button.selected{border-color:#0c3728}.hero{border-bottom:4px solid #c5a56d}
 </style><main><header><div class="logo" aria-hidden="true">♠</div><b>TableRead</b><span>Blackjack coach</span></header>
 <section class="hero" aria-live="polite"><div class="eyebrow">Basic strategy</div><h1 id="move">Enter the cards</h1><p id="explain">Start with the dealer’s upcard, then add your hand.</p></section>
-<section class="panel"><div class="slots"><button id="dealer"><small>Dealer upcard</small><strong></strong></button><button id="player"><small>Your hand</small><strong></strong></button></div><div class="keys" id="keys"></div><div class="row"><button id="undo">Undo card</button><button id="reset">New hand</button></div></section>
-<details id="watch"><summary>Watch a table</summary><p class="note">Share a desktop tab with printed card ranks. Keep the table visible beside the coach. Select two regions containing only rank text, one for the dealer and one for your active hand. This reader works best with upright ranks in a single horizontal row.</p><div class="row"><button class="primary" id="share">Share table</button><button id="stop" disabled>Stop</button></div><video id="video" muted playsinline hidden></video><canvas id="screen" hidden></canvas><div class="row"><button id="zoneD" disabled>Set dealer region</button><button id="zoneP" disabled>Set hand region</button></div><p id="status" role="status" class="note">Card recognition downloads its reader on first use and processes frames on this device. Check the detected ranks before acting.</p></details>
+<div class="row quick"><button class="primary" id="quickPhoto">Read screenshot</button><button id="practice">Try sample hand</button></div><section class="panel"><div class="slots"><button id="dealer"><small>Dealer upcard</small><strong></strong></button><button id="player"><small>Your hand</small><strong></strong></button></div><div id="editCards" class="row" aria-label="Edit individual cards"></div><div class="keys" id="keys"></div><div class="row"><button id="undo">Undo card</button><button id="reset">New hand</button></div></section>
+<details id="watch"><summary>Read a screenshot or watch a table</summary><p class="note">Choose a table screenshot from Photos, or share a desktop tab with printed card ranks. Keep the table visible beside the coach. Select two regions containing only rank text, one for the dealer and one for your active hand. This reader works best with upright ranks in a single horizontal row.</p><div class="row"><input type="file" accept="image/*" id="photoFile" hidden><button class="primary" id="photoPick">Choose screenshot</button><button id="share">Share table</button><button id="stop" disabled>Stop</button></div><video id="video" muted playsinline hidden></video><canvas id="screen" hidden></canvas><div class="row"><button id="classic" disabled>Classic portrait preset</button><button id="zoneD" disabled>Set dealer region</button><button id="zoneP" disabled>Set hand region</button></div><p id="status" role="status" class="note">Card recognition downloads its reader on first use and processes frames on this device. Check the detected ranks before acting.</p></details>
 <details><summary>Table rules and available moves</summary><p class="note">Six decks, American hole card with dealer peek, dealer stands on soft 17, double on any first two cards, double after split, no surrender. Use one active hand at a time.</p><label><input id="double" type="checkbox" checked> Double available</label><label><input id="split" type="checkbox" checked> Split available</label></details>
 <footer>Basic strategy gives a long-run recommendation for these rules. Individual hands can lose.</footer></main>
 <script>
 const $=id=>document.getElementById(id);
 const ranks=['A','2','3','4','5','6','7','8','9','10'];
+let editIndex=null;
 let up=null, hand=[],target='dealer',history=[];
 function strategy(cards,dealer,canDouble,canSplit){
  const d=dealer==='A'?11:Number(dealer),aces=cards.filter(x=>x==='A').length;
@@ -34,29 +36,168 @@ function show(title,body){$('move').textContent=title;$('explain').textContent=b
 function render(){
  for(const id of ['dealer','player'])$(id).classList.toggle('selected',target===id);
  $('dealer').lastElementChild.textContent=up||'—';$('player').lastElementChild.textContent=hand.join(' · ')||'—';
+ const edits=$('editCards');
+ edits.replaceChildren();
+ if(hand.length){
+  hand.forEach((rank,index)=>{
+   const chip=document.createElement('button');
+   chip.textContent=(index===editIndex?'Replace ':'Edit ')+rank;
+   chip.setAttribute('aria-label','Change player card '+(index+1)+', '+rank);
+   chip.onclick=()=>{detach();target='player';editIndex=index;render()};
+   edits.append(chip);
+  });
+  if(editIndex!==null){
+   const remove=document.createElement('button');
+   remove.textContent='Remove card';
+   remove.onclick=()=>{remember();hand.splice(editIndex,1);editIndex=null;render()};
+   edits.append(remove);
+  }
+ }
  $('undo').disabled=!history.length;
  if(!up||hand.length<2)show('Enter the cards',!up?'Select the dealer’s upcard.':'Add '+(2-hand.length)+' more player card'+(hand.length?'':'s')+'.');
  else show(...strategy(hand,up,$('double').checked,$('split').checked));
 }
 function remember(){history.push([up,[...hand],target])}
-for(const r of ranks){let b=document.createElement('button');b.textContent=r==='10'?'10 / J / Q / K':r;b.onclick=()=>{if(stream)end();remember();if(target==='dealer'){up=r;target='player'}else hand.push(r);render()};$('keys').append(b)}
-for(const id of ['dealer','player'])$(id).onclick=()=>{if(stream)end();target=id;render()};
-$('undo').onclick=()=>{if(history.length)[up,hand,target]=history.pop();render()};
-$('reset').onclick=()=>{if(stream)end();up=null;hand=[];target='dealer';history=[];render()};
-for(const id of ['double','split'])$(id).onchange=()=>{if(!stream||hand.length)render()};
+for(const r of ranks){let b=document.createElement('button');b.textContent=r==='10'?'10 / J / Q / K':r;b.onclick=()=>{detach();remember();if(editIndex!==null){hand[editIndex]=r;editIndex=null}else if(target==='dealer'){up=r;target='player'}else hand.push(r);render()};$('keys').append(b)}
+for(const id of ['dealer','player'])$(id).onclick=()=>{detach();editIndex=null;target=id;render()};
+$('undo').onclick=()=>{editIndex=null;if(history.length)[up,hand,target]=history.pop();render()};
+$('reset').onclick=()=>{editIndex=null;if(stream||photo)end();up=null;hand=[];target='dealer';history=[];render()};
+for(const id of ['double','split'])$(id).onchange=()=>{if((!stream&&!photo)||hand.length)render()};
+let photo=null, savedLayout=null;
 let stream=null,epoch=0,workerPromise=null,raf=0,zones={},role='d',first=null,prev='';
 const c=$('screen'),ctx=c.getContext('2d'),v=$('video');
+function detach(){
+ if(!stream&&!photo)return;
+ const cards=[up,[...hand],target,[...history]];
+ end();
+ [up,hand,target,history]=cards;
+ $('status').textContent='Editing cards manually.';
+}
+$('quickPhoto').onclick=()=>{$('watch').open=true;$('photoFile').click()};
+$('practice').onclick=()=>{end();up='2';hand=['2','7'];target='player';render();$('status').textContent='Sample hand loaded.'};
 function clearRead(msg){up=null;hand=[];render();show('Reading table',msg)}
-function end(){epoch++;cancelAnimationFrame(raf);if(stream)for(const t of stream.getTracks())t.stop();stream=null;v.srcObject=null;c.hidden=true;for(const id of ['stop','zoneD','zoneP'])$(id).disabled=true;$('share').disabled=false;zones={};prev='';first=null;up=null;hand=[];history=[];target='dealer';render();$('status').textContent='Sharing stopped.'}
+function end(){editIndex=null;photo=null;epoch++;cancelAnimationFrame(raf);if(stream)for(const t of stream.getTracks())t.stop();stream=null;v.srcObject=null;c.hidden=true;for(const id of ['stop','zoneD','zoneP','classic'])$(id).disabled=true;$('share').disabled=false;zones={};prev='';first=null;up=null;hand=[];history=[];target='dealer';render();$('status').textContent='Sharing stopped.'}
 $('stop').onclick=end;
-function draw(){if(!stream)return;if(v.videoWidth){c.width=v.videoWidth;c.height=v.videoHeight;ctx.drawImage(v,0,0);ctx.lineWidth=Math.max(2,c.width/500);for(const [k,z] of Object.entries(zones)){ctx.strokeStyle=k==='d'?'#fcab40':'#57f7b9';ctx.strokeRect(...z)}if(first){ctx.fillStyle='#ffdc48';ctx.fillRect(first[0]-4,first[1]-4,8,8)}}raf=requestAnimationFrame(draw)}
-function select(k){role=k;first=null;delete zones[k];prev='';clearRead('Select the two corners of the rank region.');$('status').textContent='Tap the top-left and bottom-right corners of the '+(k==='d'?'dealer':'player')+' ranks.'}
+function draw(){if(!stream&&!photo)return;if(photo||v.videoWidth){c.width=photo?photo.naturalWidth:v.videoWidth;c.height=photo?photo.naturalHeight:v.videoHeight;ctx.drawImage(photo||v,0,0);ctx.lineWidth=Math.max(2,c.width/500);for(const [k,z] of Object.entries(zones)){ctx.strokeStyle=k==='d'?'#fcab40':'#57f7b9';ctx.strokeRect(...z)}if(first){ctx.fillStyle='#ffdc48';ctx.fillRect(first[0]-4,first[1]-4,8,8)}}if(stream)raf=requestAnimationFrame(draw)}
+function select(k){if(photo)epoch++;role=k;first=null;delete zones[k];if(photo)draw();prev='';clearRead('Select the two corners of the rank region.');$('status').textContent='Tap the top-left and bottom-right corners of the '+(k==='d'?'dealer':'player')+' ranks.'}
 $('zoneD').onclick=()=>select('d');$('zoneP').onclick=()=>select('p');
-c.onclick=e=>{if(!role)return;let b=c.getBoundingClientRect(),x=(e.clientX-b.left)*c.width/b.width,y=(e.clientY-b.top)*c.height/b.height;if(!first){first=[x,y];return}let [a,h]=first;first=null;if(Math.abs(x-a)<5||Math.abs(y-h)<5)return;zones[role]=[Math.min(x,a),Math.min(y,h),Math.abs(x-a),Math.abs(y-h)];if(!zones.p)select('p');else if(!zones.d)select('d');else{role=null;$('status').textContent='Scanning both regions. Verify all detected cards.'}};
+c.onclick=e=>{if(!role)return;let b=c.getBoundingClientRect(),x=(e.clientX-b.left)*c.width/b.width,y=(e.clientY-b.top)*c.height/b.height;if(!first){first=[x,y];if(photo)draw();return}let [a,h]=first;first=null;if(Math.abs(x-a)<5||Math.abs(y-h)<5)return;zones[role]=[Math.min(x,a),Math.min(y,h),Math.abs(x-a),Math.abs(y-h)];if(!zones.p)select('p');else if(!zones.d)select('d');else{role=null;if(photo){draw();readPhoto();return}$('status').textContent='Scanning both regions. Verify all detected cards.'}};
+const rankSamples=[["2", "000011111111000000011111111110000011100000111100011100000001110001100000000011101111000000000110111110000000011001111000000011100111000000001110000000000001111000000000001111000000000001111000000001111110000000001111100000000001111000000000001110000000011001110000000011110111000000001111011001110000011101111111100000110111000111110011011100001111111101110000001111100011000000001100"], ["2", "000011111111000000011111111100000111000000011000011100000000110011100000000011001110000000001100111100000000110011110000000011000111000000001100001000000001110000000000011110000000000111110000000001111111000000001111110000000011110000000000001110000000110001110000000011100111000000001111111111111000001111111111110000111111011111100111111100011111111001110000001111000011000000000000"], ["7", "010000000000000001101111000011100111111111111111011100001111111101100000011111110110000000000110110000000000111011000000000111001100000000111100110000000111100000000000111000000000000011000000000000011100000000000001100000000000001100000000000000110000000000000111000000000000011100000000000001110000000000000111000000000000011100000000000001110000000000000111000000000000011100000000"]];
+// Rectangles are scaled from the uncropped 710 × 1536 Classic portrait layout.
+function classicRegions(width,height){
+ const rect=(x,y,w,h)=>[x*width/710,y*height/1536,w*width/710,h*height/1536];
+ return {d:rect(303,428,47,34),p:rect(115,809,465,38)};
+}
+function looksClassic(){
+ if(Math.abs(c.width/c.height-710/1536)>.012)return false;
+ const sample=(x,y)=>ctx.getImageData(Math.floor(x*c.width/710),Math.floor(y*c.height/1536),1,1).data;
+ const green=(x,y)=>{const [r,g,b]=sample(x,y);return g>r*1.35&&g>b*1.15};
+ return green(180,495)&&green(540,760)&&green(100,1100)&&sample(350,245)[1]<55;
+}
+function useClassic(){
+ if(!photo&&!stream)return;
+ zones=classicRegions(c.width,c.height);
+ first=null;role=null;prev='';
+ if(photo){draw();readPhoto()}
+ else $('status').textContent='Scanning Classic portrait rank regions.';
+}
+$('classic').onclick=useClassic;
+// Accept known glyphs only when every substantial ink group matches.
+function localRanks(image){
+ const {width:w,height:h}=image, data=image.getContext('2d').getImageData(0,0,w,h).data;
+ const ink=new Uint8Array(w*h), cols=new Uint8Array(w);
+ for(let i=0;i<ink.length;i++){
+  const k=i*4, hi=Math.max(data[k],data[k+1],data[k+2]),lo=Math.min(data[k],data[k+1],data[k+2]);
+  if(hi<112&&hi-lo<42){ink[i]=1;cols[i%w]=1}
+ }
+ const result=[];
+ for(let x=0;x<w;){
+  if(!cols[x]){x++;continue}
+  const left=x;
+  while(x<w&&cols[x])x++;
+  const width=x-left;
+  if(width<h*.16)continue;
+  let top=h,bottom=-1;
+  for(let y=0;y<h;y++)for(let j=left;j<x;j++)if(ink[y*w+j]){top=Math.min(top,y);bottom=Math.max(bottom,y)}
+  const height=bottom-top+1;
+  if(height<h*.55||width/height<.36||width/height>.95)return null;
+  const errors=rankSamples.map(([rank,bits])=>{
+   let count=0;
+   for(let y=0;y<24;y++)for(let j=0;j<16;j++){
+    const px=left+Math.floor((j+.5)*width/16),py=top+Math.floor((y+.5)*height/24);
+    count+=ink[py*w+px]!==Number(bits[y*16+j]);
+   }
+   return [count,rank];
+  }).sort((a,b)=>a[0]-b[0]);
+  if(errors[0][0]>42)return null;
+  result.push(errors[0][1]);
+ }
+ return result.length?result:null;
+}
 async function reader(){if(!workerPromise)workerPromise=(async()=>{if(!window.Tesseract)await new Promise((ok,bad)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=ok;s.onerror=bad;document.head.append(s)});let w=await Tesseract.createWorker('eng');await w.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:'A2345678910JQK'});return w})().catch(e=>{workerPromise=null;throw e});return workerPromise}
 function parse(s){let t=s.toUpperCase().replace(/\s/g,'');if(!/^(10|[A2-9JQK])+$/.test(t))return null;return t.match(/10|[A2-9JQK]/g).map(r=>/[JQK]/.test(r)?'10':r)}
 function crop(frame,z){let m=document.createElement('canvas'),scale=Math.min(4,96/z[3]);m.width=Math.max(1,z[2]*scale);m.height=Math.max(1,z[3]*scale);m.getContext('2d').drawImage(frame,...z,0,0,m.width,m.height);return m}
-async function scan(n){if(n!==epoch)return;try{if(zones.d&&zones.p&&v.videoWidth){const dz=zones.d,pz=zones.p,f=document.createElement('canvas');f.width=v.videoWidth;f.height=v.videoHeight;f.getContext('2d').drawImage(v,0,0);const w=await reader();if(n!==epoch)return;let a=(await w.recognize(crop(f,dz))).data,b=(await w.recognize(crop(f,pz))).data;if(n!==epoch)return;if(zones.d===dz&&zones.p===pz){let ds=parse(a.text),ps=parse(b.text);let key=ds?.length===1&&ps?.length>=2&&Math.min(a.confidence,b.confidence)>=80?ds+'/'+ps:'';if(key&&key===prev){up=ds[0];hand=ps;render()}else clearRead(key?'Confirming detected cards…':'Waiting for clear ranks in both regions.');prev=key}}}catch(e){if(n===epoch){end();$('status').textContent='Reader failed to load or scan. Check your connection and share again, or tap the cards.'}return}if(n===epoch)setTimeout(()=>scan(n),400)}
-$('share').onclick=async()=>{if(!navigator.mediaDevices?.getDisplayMedia){$('status').textContent='This browser does not offer tab capture. Tap in cards or use desktop Chrome or Edge.';return}$('share').disabled=true;try{stream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});stream.getVideoTracks()[0].onended=end;v.srcObject=stream;await v.play();history=[];c.hidden=false;for(const id of ['stop','zoneD','zoneP'])$(id).disabled=false;select('d');draw();scan(++epoch)}catch(e){end();$('status').textContent='Table sharing did not start. Open the file in a desktop browser and select a table tab.'}};
+async function readRanks(image){
+ const known=localRanks(image);
+ if(known)return known;
+ const w=await reader();
+ const {data}=await w.recognize(image);
+ return data.confidence>=80?parse(data.text):null;
+}
+async function scan(n){if(n!==epoch)return;try{if(zones.d&&zones.p&&v.videoWidth){const dz=zones.d,pz=zones.p,f=document.createElement('canvas');f.width=v.videoWidth;f.height=v.videoHeight;f.getContext('2d').drawImage(v,0,0);const ds=await readRanks(crop(f,dz));if(n!==epoch)return;const ps=await readRanks(crop(f,pz));if(n!==epoch)return;if(zones.d===dz&&zones.p===pz){let key=ds?.length===1&&ps?.length>=2?ds+'/'+ps:'';if(key&&key===prev){up=ds[0];hand=ps;target='player';render()}else clearRead(key?'Confirming detected cards…':'Waiting for clear ranks in both regions.');prev=key}}}catch(e){if(n===epoch){end();$('status').textContent='Reader failed to load or scan. Check your connection and share again, or tap the cards.'}return}if(n===epoch)setTimeout(()=>scan(n),400)}
+$('photoPick').onclick=()=>$('photoFile').click();
+$('photoFile').onchange=async e=>{
+ const file=e.target.files[0];
+ if(!file)return;
+ e.target.value='';
+ end();
+ const session=epoch, image=new Image(), url=URL.createObjectURL(file);
+ $('status').textContent='Opening screenshot…';
+ try{
+  image.src=url;
+  await image.decode();
+  if(session!==epoch)return;
+  photo=image;
+  c.hidden=false;
+  for(const id of ['stop','zoneD','zoneP','classic'])$(id).disabled=false;
+  draw();
+  if(savedLayout&&savedLayout.width===c.width&&savedLayout.height===c.height){
+   zones={...savedLayout.zones};
+   role=null;
+   draw();
+   await readPhoto();
+  }else if(looksClassic()){useClassic()}else select('d');
+ }catch(error){
+  if(session===epoch)$('status').textContent='Could not open that image. Choose a PNG or JPEG screenshot.';
+ }finally{URL.revokeObjectURL(url)}
+};
+async function readPhoto(){
+ const session=++epoch;
+ savedLayout={width:c.width,height:c.height,zones:{...zones}};
+ clearRead('Reading this screenshot…');
+ $('status').textContent='Checking the selected rank regions…';
+ const images=[crop(photo,zones.d),crop(photo,zones.p)];
+ try{
+  const reads=[];
+  for(const image of images){
+   if(session!==epoch)return;
+   reads.push(await readRanks(image));
+  }
+  if(session!==epoch)return;
+  const [dealerCards,playerCards]=reads;
+  if(dealerCards?.length!==1||!(playerCards?.length>=2)){
+   show('Check the regions','Select just the printed card ranks, or enter the cards by hand.');
+   $('status').textContent='Could not read both regions clearly.';
+   return;
+  }
+  up=dealerCards[0];hand=playerCards;target='player';render();
+  $('status').textContent='Compare the detected ranks with the screenshot. Choose another screenshot to update the hand.';
+ }catch(error){
+  if(session!==epoch)return;
+  show('Reader unavailable','Tap in the cards or try again with an internet connection.');
+  $('status').textContent='Could not finish reading this image.';
+ }
+}
+$('share').onclick=async()=>{if(!navigator.mediaDevices?.getDisplayMedia){$('status').textContent='This browser does not offer tab capture. Tap in cards or use desktop Chrome or Edge.';return}end();$('share').disabled=true;$('photoPick').disabled=true;try{stream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});stream.getVideoTracks()[0].onended=end;v.srcObject=stream;await v.play();history=[];c.hidden=false;for(const id of ['stop','zoneD','zoneP','classic'])$(id).disabled=false;draw();if(looksClassic())useClassic();else select('d');scan(++epoch)}catch(e){end();$('status').textContent='Table sharing did not start. Open the file in a desktop browser and select a table tab.'}finally{$('photoPick').disabled=false}};
 render();
 </script></html>
